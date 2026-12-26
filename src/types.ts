@@ -11,14 +11,6 @@ export type PreferredLength = 'concise' | 'balanced' | 'rigorous';
 export type ResponseSpeed = 'quick' | 'balanced';
 export type AppView = 'landing' | 'modes' | 'chat';
 
-export type BannerVariant =
-  | 'prism'
-  | 'aperture'
-  | 'compass'
-  | 'grid'
-  | 'orbits'
-  | 'waves';
-
 export interface Persona {
   id: PersonaID;
   name: string;
@@ -27,17 +19,10 @@ export interface Persona {
   accentColor: string;
   accentRgb: string;
   iconName: string;
-  communicationStyle: string;
-  reasoningBehavior: string;
-  responseStructure: string;
-  interactionRules: string[];
-  constraints: string[];
-  forbiddenBehaviors: string[];
   preferredLength: PreferredLength;
   systemInstruction: string;
   thinkingPhrases: string[];
   samplePrompts: string[];
-  bannerVariant: BannerVariant;
   isCustom?: boolean;
 }
 

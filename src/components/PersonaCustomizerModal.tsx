@@ -61,12 +61,6 @@ export const PersonaCustomizerModal: React.FC<PersonaCustomizerModalProps> = ({
       accentColor: accent.hex,
       accentRgb: accent.rgb,
       iconName,
-      communicationStyle: 'Clear and direct',
-      reasoningBehavior: 'Follows your custom instructions.',
-      responseStructure: 'Direct answer → Key reasoning → Next step.',
-      interactionRules: ruleArray.length > 0 ? ruleArray : ['Keep answers direct and clear'],
-      constraints: ['Write in plain English'],
-      forbiddenBehaviors: ['Generic AI disclaimers'],
       preferredLength,
       systemInstruction: `You are ${cleanName}, a custom mode in Synapse.
 PURPOSE: ${tagline.trim() || 'Clear thinking support'}
@@ -80,7 +74,6 @@ Write naturally in plain English.`,
         'What am I overlooking here?',
         'Give me a concrete next step.',
       ],
-      bannerVariant: 'orbits',
       isCustom: true,
     };
 

@@ -64,7 +64,6 @@ export default function App() {
       return parsed.map((p: Partial<Persona>) => ({
         ...p,
         iconName: p.iconName || 'GiRobotGolem',
-        bannerVariant: p.bannerVariant || 'orbits',
       })) as Persona[];
     } catch {
       return [];

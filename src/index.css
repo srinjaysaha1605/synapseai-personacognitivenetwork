@@ -27,8 +27,7 @@
   h1,
   h2,
   h3,
-  .font-display,
-  .font-syne {
+  .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
   }

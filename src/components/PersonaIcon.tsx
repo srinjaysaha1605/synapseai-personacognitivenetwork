@@ -55,23 +55,16 @@ export const PersonaIcon: React.FC<PersonaIconProps> = ({
 
   switch (name) {
     case 'GiDevilMask':
-    case 'Flame':
       return <GiDevilMask {...props} />;
     case 'GiThirdEye':
-    case 'HelpCircle':
       return <GiThirdEye {...props} />;
     case 'Gi3dGlasses':
-    case 'ShieldAlert':
       return <Gi3dGlasses {...props} />;
     case 'GiArchitectMask':
-    case 'Compass':
       return <GiArchitectMask {...props} />;
     case 'GiMagicSwirl':
-    case 'BookOpen':
       return <GiMagicSwirl {...props} />;
     case 'GiCyberEye':
-    case 'Layers':
-    case 'Cpu':
       return <GiCyberEye {...props} />;
     case 'GiBrain':
       return <GiBrain {...props} />;

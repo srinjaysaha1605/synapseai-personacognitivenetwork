@@ -64,14 +64,20 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 }) => {
   return (
     <header className="fixed top-0 inset-x-0 z-40 h-16 px-5 sm:px-8 flex items-center justify-between bg-gradient-to-b from-[#040407]/90 via-[#040407]/45 to-transparent pointer-events-none">
-      {/* Left Zone: Robotic Wordmark (hidden on small screens to avoid overlap) */}
+      {/* Left Zone: Robotic Wordmark + App Icon (hidden on small screens to avoid overlap) */}
       <div className="hidden sm:flex items-center pointer-events-auto">
         <button
           type="button"
           onClick={() => onNavigate('landing')}
-          className="font-display text-sm sm:text-[15px] font-bold tracking-[0.22em] uppercase text-white/95 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="flex items-center gap-2.5 font-display text-sm sm:text-[15px] font-bold tracking-[0.22em] uppercase text-white/95 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          SYNAPSE
+          <img
+            src="/app-icon.jpg"
+            alt="Synapse icon"
+            referrerPolicy="no-referrer"
+            className="w-6 h-6 rounded-md object-cover mix-blend-lighten"
+          />
+          <span>SYNAPSE</span>
         </button>
       </div>
 

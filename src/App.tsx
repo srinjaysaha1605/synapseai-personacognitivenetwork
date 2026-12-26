@@ -31,7 +31,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   userDisplayName: 'You',
 };
 
-const CLIENT_TIMEOUT_MS = 28000;
+const CLIENT_TIMEOUT_MS = 50000;
 
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {

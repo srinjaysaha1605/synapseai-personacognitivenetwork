@@ -14,7 +14,7 @@ interface IncomingPersona {
   systemInstruction?: string;
 }
 
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 45000;
 const MODEL_ID = 'gemini-helium';
 
 function getGenAIClient(apiKey: string): GoogleGenAI {
@@ -185,9 +185,11 @@ export default async function handler(req: Request, res: Response) {
   }, REQUEST_TIMEOUT_MS);
 
   const onClientClose = () => {
-    timeoutController.abort();
+    if (!res.writableEnded) {
+      timeoutController.abort();
+    }
   };
-  req.on('close', onClientClose);
+  res.on('close', onClientClose);
 
   try {
     const ai = getGenAIClient(apiKey);
@@ -300,6 +302,6 @@ export default async function handler(req: Request, res: Response) {
     }
   } finally {
     clearTimeout(timer);
-    req.off('close', onClientClose);
+    res.off('close', onClientClose);
   }
 }

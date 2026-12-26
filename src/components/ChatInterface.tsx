@@ -5,19 +5,13 @@ import { PersonaIcon } from './PersonaIcon';
 import {
   Send,
   Square,
-  Info,
   RotateCcw,
   Copy,
   Check,
-  ChevronDown,
-  ArrowLeft,
-  Settings,
-  Menu,
   Trash2,
-  Terminal,
-  HelpCircle,
-  Command,
-  Plus
+  LayoutGrid,
+  AlertCircle,
+  ArrowUpRight,
 } from 'lucide-react';
 
 interface ChatInterfaceProps {
@@ -27,14 +21,13 @@ interface ChatInterfaceProps {
   isStreaming: boolean;
   streamingContent: string;
   onSendMessage: (text: string) => void;
+  onRetryPrompt: (prompt: string, errorMsgId: string) => void;
   onStopStreaming: () => void;
   onSelectPersona: (id: PersonaID) => void;
   onClearThread: () => void;
   onRegenerate: () => void;
-  onOpenInspector: () => void;
-  onOpenSettings: () => void;
-  onOpenSidebar: () => void;
-  onBackToLanding: () => void;
+  onOpenModes: () => void;
+  onOpenGuide: () => void;
   onOpenCustomizer: () => void;
   settings: AppSettings;
 }
@@ -46,8 +39,7 @@ interface CommandItem {
   desc: string;
   type: 'persona' | 'action';
   personaId?: PersonaID;
-  iconName?: string;
-  actionType?: 'clear' | 'help' | 'custom';
+  actionType?: 'clear' | 'guide' | 'custom' | 'modes';
 }
 
 export const ChatInterface: React.FC<ChatInterfaceProps> = ({
@@ -57,29 +49,26 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   isStreaming,
   streamingContent,
   onSendMessage,
+  onRetryPrompt,
   onStopStreaming,
   onSelectPersona,
   onClearThread,
   onRegenerate,
-  onOpenInspector,
-  onOpenSettings,
-  onOpenSidebar,
-  onBackToLanding,
+  onOpenModes,
+  onOpenGuide,
   onOpenCustomizer,
   settings,
 }) => {
   const [inputText, setInputText] = useState('');
-  const [isPersonaMenuOpen, setIsPersonaMenuOpen] = useState(false);
   const [showCommandMenu, setShowCommandMenu] = useState(false);
   const [selectedCmdIndex, setSelectedCmdIndex] = useState(0);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [thinkingIndex, setThinkingIndex] = useState(0);
-  const [systemNotice, setSystemNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Build commands list dynamically from all personas + built-in actions
   const commandItems: CommandItem[] = [
     ...allPersonas.map((p) => ({
       cmd: `/${p.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
@@ -88,38 +77,41 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       desc: p.tagline,
       type: 'persona' as const,
       personaId: p.id,
-      iconName: p.iconName,
     })),
     {
+      cmd: '/modes',
+      alias: '/browse',
+      label: 'Browse modes',
+      desc: 'Open mode carousel',
+      type: 'action',
+      actionType: 'modes',
+    },
+    {
       cmd: '/create',
-      alias: '/custom',
-      label: 'Create Custom Persona',
-      desc: 'Design a new custom persona mode',
-      type: 'action' as const,
+      alias: '/new',
+      label: 'New mode',
+      desc: 'Build a custom mode',
+      type: 'action',
       actionType: 'custom',
-      iconName: 'Plus',
+    },
+    {
+      cmd: '/guide',
+      alias: '/help',
+      label: 'Guide',
+      desc: 'How Synapse works',
+      type: 'action',
+      actionType: 'guide',
     },
     {
       cmd: '/clear',
       alias: '/reset',
-      label: 'Clear Conversation',
-      desc: 'Reset active chat thread',
-      type: 'action' as const,
+      label: 'Clear chat',
+      desc: 'Start this thread over',
+      type: 'action',
       actionType: 'clear',
-      iconName: 'Trash2',
-    },
-    {
-      cmd: '/help',
-      alias: '/?',
-      label: 'List Commands',
-      desc: 'Show available chat slash commands',
-      type: 'action' as const,
-      actionType: 'help',
-      iconName: 'HelpCircle',
     },
   ];
 
-  // Filter commands based on input starting with '/'
   const filterQuery = inputText.startsWith('/')
     ? inputText.slice(1).split(' ')[0].toLowerCase()
     : '';
@@ -131,7 +123,6 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       item.label.toLowerCase().includes(filterQuery)
   );
 
-  // Toggle command menu visibility
   useEffect(() => {
     if (inputText.startsWith('/')) {
       setShowCommandMenu(true);
@@ -141,55 +132,55 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     }
   }, [inputText]);
 
-  // Cycle thinking phrases during streaming
   useEffect(() => {
     if (!isStreaming) return;
     const interval = setInterval(() => {
       setThinkingIndex((prev) => (prev + 1) % activePersona.thinkingPhrases.length);
-    }, 2200);
+    }, 2000);
     return () => clearInterval(interval);
   }, [isStreaming, activePersona]);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     if (settings.autoScroll) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, streamingContent, settings.autoScroll, systemNotice]);
+  }, [messages, streamingContent, settings.autoScroll, notice]);
 
-  // Auto-expand textarea height
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
     }
   }, [inputText]);
 
-  // Execute a selected command
-  const executeCommand = (item: CommandItem, remainingArgs: string = '') => {
+  const showTransientNotice = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 2600);
+  };
+
+  const executeCommand = (item: CommandItem, remainingArgs = '') => {
     setShowCommandMenu(false);
     setInputText('');
 
     if (item.type === 'persona' && item.personaId) {
-      const targetPersona = allPersonas.find((p) => p.id === item.personaId) || activePersona;
+      const target = allPersonas.find((p) => p.id === item.personaId) || activePersona;
       onSelectPersona(item.personaId);
-      setSystemNotice(`Persona set to ${targetPersona.name}`);
-      setTimeout(() => setSystemNotice(null), 4000);
-
+      showTransientNotice(`Mode switched to ${target.name}`);
       if (remainingArgs.trim()) {
         onSendMessage(remainingArgs.trim());
       }
-    } else if (item.actionType === 'clear') {
+      return;
+    }
+
+    if (item.actionType === 'clear') {
       onClearThread();
-      setSystemNotice('Conversation thread cleared');
-      setTimeout(() => setSystemNotice(null), 3000);
+      showTransientNotice('Chat cleared');
     } else if (item.actionType === 'custom') {
       onOpenCustomizer();
-    } else if (item.actionType === 'help') {
-      setSystemNotice(
-        'Slash Commands: /devils_advocate, /socratic, /skeptic, /strategist, /philosopher, /cybernetic, /create, /clear'
-      );
-      setTimeout(() => setSystemNotice(null), 6000);
+    } else if (item.actionType === 'guide') {
+      onOpenGuide();
+    } else if (item.actionType === 'modes') {
+      onOpenModes();
     }
   };
 
@@ -197,18 +188,15 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const trimmed = inputText.trim();
     if (!trimmed || isStreaming) return;
 
-    // Check if user submitted a slash command directly
     if (trimmed.startsWith('/')) {
       const parts = trimmed.split(' ');
       const cmdStr = parts[0].toLowerCase();
       const argsStr = parts.slice(1).join(' ');
-
-      const matchedCmd = commandItems.find(
+      const match = commandItems.find(
         (c) => c.cmd.toLowerCase() === cmdStr || c.alias.toLowerCase() === cmdStr
       );
-
-      if (matchedCmd) {
-        executeCommand(matchedCmd, argsStr);
+      if (match) {
+        executeCommand(match, argsStr);
         return;
       }
     }
@@ -254,361 +242,333 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedMsgId(id);
-    setTimeout(() => setCopiedMsgId(null), 2000);
+    setTimeout(() => setCopiedMsgId(null), 1800);
   };
 
   return (
-    <div className="relative z-10 h-[100dvh] max-h-[100dvh] bg-black text-white flex flex-col justify-between max-w-5xl mx-auto px-2 sm:px-6 pt-2 sm:pt-4 pb-2 sm:pb-5 selection:bg-white selection:text-black overflow-hidden">
-      {/* Sleek Ultra-Dark Header Bar */}
-      <header className="relative z-30 bg-zinc-950/90 rounded-xl sm:rounded-2xl border border-white/10 p-2 sm:p-3.5 mb-2 sm:mb-4 flex items-center justify-between gap-1.5 sm:gap-3 shadow-2xl backdrop-blur-md shrink-0">
-        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-          {/* Back & Sidebar Controls */}
-          <button
-            onClick={onBackToLanding}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
-            title="Return to Home"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <button
-            onClick={onOpenSidebar}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 font-mono text-xs shrink-0"
-            title="Sessions History"
-          >
-            <Menu className="w-4 h-4" />
-            <span className="hidden sm:inline">Sessions</span>
-          </button>
+    <div className="relative min-h-[100dvh] h-[100dvh] w-full flex flex-col bg-[#040407] cyber-grid-bg text-zinc-100 overflow-hidden">
+      {/* Dynamic ambient aura matching active mode color */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 transition-all duration-500"
+        style={{
+          background: `radial-gradient(ellipse 70% 40% at 50% 0%, rgba(${activePersona.accentRgb}, 0.16), transparent 72%)`,
+        }}
+      />
 
-          {/* Persona Selector Dropdown */}
-          <div className="relative min-w-0">
-            <button
-              onClick={() => setIsPersonaMenuOpen(!isPersonaMenuOpen)}
-              className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/15 transition-all cursor-pointer max-w-[120px] xs:max-w-[155px] sm:max-w-none"
-            >
-              <div
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: activePersona.accentColor }}
-              />
-              <span className="text-xs font-mono font-medium text-white truncate">
-                {activePersona.name}
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-500 shrink-0 ml-0.5 sm:ml-1" />
-            </button>
-
-            {/* Persona Quick Selector Dropdown */}
-            <AnimatePresence>
-              {isPersonaMenuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                  className="absolute left-0 top-full mt-2 w-[calc(100vw-1.5rem)] max-w-xs sm:w-72 bg-zinc-950 rounded-2xl border border-white/15 p-2 z-50 shadow-2xl backdrop-blur-xl"
-                >
-                  <div className="text-[10px] font-mono uppercase text-zinc-500 px-3 py-1.5 flex items-center justify-between">
-                    <span>Select Persona Mode</span>
-                    <span className="text-[9px] text-zinc-600 hidden sm:inline">or type / in chat</span>
-                  </div>
-                  <div className="space-y-1 max-h-60 overflow-y-auto">
-                    {allPersonas.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => {
-                          onSelectPersona(p.id);
-                          setIsPersonaMenuOpen(false);
-                        }}
-                        className={`w-full text-left p-2 rounded-xl flex items-center gap-2.5 sm:gap-3 transition-colors cursor-pointer ${
-                          p.id === activePersona.id
-                            ? 'bg-white/10 text-white border border-white/15'
-                            : 'hover:bg-white/5 text-zinc-400 hover:text-zinc-200'
-                        }`}
-                      >
-                        <div
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: p.accentColor }}
-                        />
-                        <div className="overflow-hidden min-w-0">
-                          <div className="font-mono text-xs font-medium truncate text-white">{p.name}</div>
-                          <div className="text-[10px] font-sans text-zinc-500 truncate">{p.tagline}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="pt-2 mt-1 border-t border-white/10">
-                    <button
-                      onClick={() => {
-                        setIsPersonaMenuOpen(false);
-                        onOpenCustomizer();
-                      }}
-                      className="w-full text-left p-2 rounded-xl hover:bg-white/5 text-xs font-mono text-zinc-300 hover:text-white flex items-center gap-2 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Create New Persona Mode</span>
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Inspect Active Persona Button */}
-          <button
-            onClick={onOpenInspector}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
-            title="Inspect Persona Rules"
-          >
-            <Info className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Right System Action Buttons */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Status Indicator */}
-          <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-[10px] font-mono text-zinc-400">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isStreaming ? 'animate-ping bg-amber-400' : 'bg-emerald-400'
-              }`}
+      {/* Minimal Iconic Mode Header (no SVG banner images) */}
+      <div className="relative z-10 w-full shrink-0 border-b border-white/[0.08] bg-[#040407]/55 backdrop-blur-sm">
+        <div className="max-w-4xl mx-auto px-5 sm:px-8 pt-20 pb-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <PersonaIcon
+              name={activePersona.iconName}
+              size={40}
+              color={activePersona.accentColor}
+              glow
+              className="shrink-0"
             />
-            <span>{isStreaming ? 'STREAMING' : 'READY'}</span>
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-2xl font-bold uppercase tracking-[0.1em] text-white truncate">
+                {activePersona.name}
+              </h1>
+              <p
+                className="text-xs tracking-[0.06em] uppercase truncate mt-0.5"
+                style={{ color: activePersona.accentColor }}
+              >
+                {activePersona.tagline}
+              </p>
+            </div>
           </div>
 
-          <button
-            onClick={onClearThread}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-rose-400 transition-colors cursor-pointer shrink-0"
-            title="Clear Conversation Thread"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={onOpenSettings}
-            className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
-            title="Settings"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenModes}
+              aria-label="Switch mode"
+              title="Switch mode"
+              className="w-9 h-9 clip-cut-sm border border-white/10 bg-white/[0.03] hover:bg-white/10 text-zinc-300 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+            >
+              <LayoutGrid className="w-4 h-4" strokeWidth={1.6} />
+            </button>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearThread}
+                aria-label="Clear chat"
+                title="Clear chat"
+                className="w-9 h-9 clip-cut-sm border border-white/10 bg-white/[0.03] hover:bg-rose-950/50 hover:border-rose-400/40 text-zinc-300 hover:text-rose-300 transition-colors cursor-pointer flex items-center justify-center"
+              >
+                <Trash2 className="w-4 h-4" strokeWidth={1.6} />
+              </button>
+            )}
+          </div>
         </div>
-      </header>
+      </div>
 
-      {/* System Switch Notice Bar */}
+      {/* Transient Notice */}
       <AnimatePresence>
-        {systemNotice && (
+        {notice && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mb-3 px-4 py-2 rounded-xl bg-zinc-900 border border-white/15 text-xs font-mono text-zinc-300 flex items-center gap-2"
+            exit={{ opacity: 0, y: -6 }}
+            className="relative z-20 max-w-4xl w-full mx-auto px-5 sm:px-8 pt-3"
           >
-            <Terminal className="w-3.5 h-3.5 text-white shrink-0" />
-            <span>{systemNotice}</span>
+            <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-300">
+              {notice}
+            </span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Main Messages Thread Stream */}
-      <div className="flex-1 overflow-y-auto space-y-3.5 sm:space-y-6 px-0.5 sm:px-1 py-2 sm:py-4 overscroll-contain">
-        {messages.length === 0 ? (
-          /* Empty Thread Welcome State */
-          <div className="h-full flex flex-col items-center justify-center text-center py-6 sm:py-16 px-2 sm:px-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-zinc-900 border border-white/15 flex items-center justify-center mb-2.5 sm:mb-4 shrink-0"
-            >
-              <PersonaIcon name={activePersona.iconName} size={20} />
-            </motion.div>
-            <h3 className="text-lg sm:text-xl font-syne font-medium text-white mb-1 sm:mb-2">
-              {activePersona.name}
-            </h3>
-            <p className="text-xs text-zinc-400 font-sans max-w-md mb-3.5 sm:mb-6 leading-relaxed line-clamp-3 sm:line-clamp-none">
-              {activePersona.description}
-            </p>
+      {/* Open Reading Stream */}
+      <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain">
+        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-8 sm:py-10 space-y-8">
+          {messages.length === 0 ? (
+            <div className="py-10 sm:py-16 flex flex-col items-start">
+              <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                {activePersona.description}
+              </p>
 
-            {/* Quick Slash Commands Tip */}
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-zinc-900 border border-white/10 text-[11px] sm:text-xs font-mono text-zinc-400 mb-4 sm:mb-8 max-w-full">
-              <Command className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
-              <span className="truncate">Type <code className="text-white bg-black px-1.5 py-0.5 rounded border border-white/10">/</code> in chat to switch persona or commands</span>
-            </div>
-
-            {/* Suggested Starter Prompts */}
-            <div className="w-full max-w-lg">
-              <span className="text-[10px] font-mono uppercase text-zinc-500 tracking-widest block mb-2 sm:mb-3 text-center sm:text-left">
-                Suggested Prompts
-              </span>
-              <div className="flex flex-col gap-1.5 sm:gap-2">
-                {activePersona.samplePrompts.slice(0, 3).map((prompt, pIdx) => (
-                  <button
-                    key={pIdx}
-                    onClick={() => onSendMessage(prompt)}
-                    className="p-2.5 sm:p-3 text-left rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-white/10 text-xs text-zinc-300 hover:text-white transition-all cursor-pointer font-sans leading-snug"
-                  >
-                    "{prompt}"
-                  </button>
-                ))}
+              <div className="mt-8 w-full">
+                <p className="font-display text-[11px] uppercase tracking-[0.2em] text-zinc-500 mb-3.5">
+                  Start with
+                </p>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {activePersona.samplePrompts.map((prompt, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => onSendMessage(prompt)}
+                      className="group w-full text-left px-4 py-3.5 clip-cut-sm bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-white/25 text-sm text-zinc-200 hover:text-white transition-all duration-150 cursor-pointer flex items-center justify-between gap-4"
+                    >
+                      <span className="leading-snug">{prompt}</span>
+                      <ArrowUpRight className="w-4 h-4 text-zinc-500 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          messages.map((msg, index) => {
-            const isUser = msg.role === 'user';
+          ) : (
+            messages.map((msg, index) => {
+              const isUser = msg.role === 'user';
+              const isError = msg.role === 'error';
 
-            return (
-              <motion.div
-                key={msg.id || index}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25 }}
-                className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-              >
-                {/* Header for Assistant Message */}
-                {!isUser && (
-                  <div className="flex items-center gap-2 mb-1 px-1">
-                    <div
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: activePersona.accentColor }}
-                    />
-                    <span className="text-xs font-mono text-zinc-300 font-medium">
-                      {activePersona.name}
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-600">
-                      {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                )}
+              if (isError) {
+                return (
+                  <motion.div
+                    key={msg.id || index}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="clip-cut-sm bg-rose-950/25 border border-rose-500/30 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <p className="text-sm text-rose-100 leading-relaxed">
+                        {msg.content}
+                      </p>
+                    </div>
+                    {msg.meta?.retryPrompt && (
+                      <button
+                        type="button"
+                        onClick={() => onRetryPrompt(msg.meta!.retryPrompt!, msg.id)}
+                        className="px-4 py-1.5 clip-cut-sm bg-white/10 hover:bg-white/20 text-xs font-display uppercase tracking-widest text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </motion.div>
+                );
+              }
 
-                {/* Message Bubble Container */}
-                <div
-                  className={`relative rounded-2xl p-3 sm:p-5 text-sm leading-relaxed max-w-[92%] sm:max-w-[85%] font-sans ${
-                    isUser
-                      ? 'bg-zinc-800 text-white rounded-br-xs border border-white/10 shadow-md'
-                      : 'bg-zinc-950 rounded-bl-xs border border-white/10 text-zinc-200 shadow-lg'
-                  }`}
+              if (isUser) {
+                return (
+                  <motion.div
+                    key={msg.id || index}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="flex flex-col items-end"
+                  >
+                    <div className="max-w-[85%] sm:max-w-[78%] clip-cut-sm bg-white/[0.08] border border-white/[0.08] px-4 py-3 text-[15px] text-zinc-50 leading-relaxed">
+                      <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                    </div>
+                    <span className="mt-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-500 px-1">
+                      {settings.userDisplayName || 'You'} ·{' '}
+                      {new Date(msg.timestamp).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </motion.div>
+                );
+              }
+
+              const isLastMessage = index === messages.length - 1;
+              return (
+                <motion.article
+                  key={msg.id || index}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className="group pb-6 border-b border-white/[0.07] last:border-b-0"
                 >
-                  <p className="whitespace-pre-wrap font-sans text-[13px] sm:text-[15px] font-normal leading-relaxed text-zinc-100 break-words">
+                  <div className="flex items-center justify-between gap-3 mb-2.5">
+                    <div className="flex items-center gap-2 text-xs">
+                      <PersonaIcon
+                        name={activePersona.iconName}
+                        size={16}
+                        color={activePersona.accentColor}
+                      />
+                      <span
+                        className="font-display text-[11px] font-semibold uppercase tracking-[0.14em]"
+                        style={{ color: activePersona.accentColor }}
+                      >
+                        {activePersona.name}
+                      </span>
+                      <span aria-hidden="true" className="text-zinc-600">·</span>
+                      <span className="font-mono text-[10px] text-zinc-500">
+                        {new Date(msg.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(msg.content, msg.id)}
+                        aria-label="Copy reply"
+                        title="Copy reply"
+                        className="p-1.5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                      >
+                        {copiedMsgId === msg.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      {isLastMessage && (
+                        <button
+                          type="button"
+                          onClick={onRegenerate}
+                          aria-label="Regenerate reply"
+                          title="Regenerate reply"
+                          className="p-1.5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="whitespace-pre-wrap break-words text-[15px] sm:text-[16px] leading-[1.72] text-zinc-100/95">
                     {msg.content}
                   </p>
+                </motion.article>
+              );
+            })
+          )}
 
-                  {/* Assistant Actions Footer */}
-                  {!isUser && (
-                    <div className="mt-2 sm:mt-3 pt-1.5 sm:pt-2.5 border-t border-white/5 flex items-center justify-end text-xs text-zinc-500 font-mono">
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => copyToClipboard(msg.content, msg.id)}
-                          className="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                          title="Copy text"
-                        >
-                          {copiedMsgId === msg.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+          {/* Active streaming output */}
+          {isStreaming && (
+            <motion.article
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="pb-4"
+            >
+              <div className="flex items-center gap-2 text-xs mb-2.5">
+                <PersonaIcon
+                  name={activePersona.iconName}
+                  size={16}
+                  color={activePersona.accentColor}
+                />
+                <span
+                  className="font-display text-[11px] font-semibold uppercase tracking-[0.14em]"
+                  style={{ color: activePersona.accentColor }}
+                >
+                  {activePersona.name}
+                </span>
+                <span aria-hidden="true" className="text-zinc-600">·</span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  {streamingContent ? 'Writing...' : activePersona.thinkingPhrases[thinkingIndex]}
+                </span>
+              </div>
 
-                        {index === messages.length - 1 && (
-                          <button
-                            onClick={onRegenerate}
-                            className="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                            title="Regenerate turn"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            );
-          })
-        )}
-
-        {/* Streaming Active Output State */}
-        {isStreaming && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-start"
-          >
-            <div className="flex items-center gap-2 mb-1 px-1">
-              <div
-                className="w-1.5 h-1.5 rounded-full animate-ping"
-                style={{ backgroundColor: activePersona.accentColor }}
-              />
-              <span className="text-xs font-mono text-zinc-300 font-medium">
-                {activePersona.name}
-              </span>
-            </div>
-
-            <div className="bg-zinc-950 rounded-2xl rounded-bl-xs p-3 sm:p-5 border border-white/10 text-zinc-100 max-w-[94%] sm:max-w-[85%] w-full">
               {streamingContent ? (
-                <p className="whitespace-pre-wrap font-sans text-[13px] sm:text-[15px] leading-relaxed break-words">
+                <p className="whitespace-pre-wrap break-words text-[15px] sm:text-[16px] leading-[1.72] text-zinc-100/95">
                   {streamingContent}
-                  <span className="inline-block w-2 h-4 ml-1 bg-white animate-pulse" />
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-[3px] h-4 ml-1 align-middle animate-pulse"
+                    style={{ backgroundColor: activePersona.accentColor }}
+                  />
                 </p>
               ) : (
-                <div className="flex items-center gap-2.5 py-0.5 font-mono text-xs text-zinc-400">
-                  <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                  <span className="truncate">{activePersona.thinkingPhrases[thinkingIndex]}</span>
+                <div className="flex items-center gap-2 py-2">
+                  <div
+                    className="h-[2px] w-20 animate-pulse"
+                    style={{ backgroundColor: activePersona.accentColor }}
+                  />
                 </div>
               )}
-            </div>
-          </motion.div>
-        )}
+            </motion.article>
+          )}
 
-        <div ref={messagesEndRef} />
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
-      {/* Floating Input Area & Slash Command Menu */}
-      <div className="mt-1.5 sm:mt-2 shrink-0">
-        {/* Inline Slash Command Menu Overlay */}
-        <AnimatePresence>
-          {showCommandMenu && filteredCommands.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.98 }}
-              className="mb-2 bg-zinc-950 rounded-xl sm:rounded-2xl border border-white/20 p-1.5 sm:p-2 shadow-2xl backdrop-blur-xl max-h-52 sm:max-h-64 overflow-y-auto"
-            >
-              <div className="px-2.5 py-1 text-[10px] font-mono uppercase text-zinc-500 border-b border-white/10 mb-1 flex items-center justify-between">
-                <span>Slash Commands</span>
-                <span className="hidden sm:inline">Press Enter or Tab to select</span>
-              </div>
-              <div className="space-y-0.5 sm:space-y-1">
+      {/* Minimal Chamfered Floating Composer */}
+      <div className="relative z-20 shrink-0 bg-gradient-to-t from-[#040407] via-[#040407]/95 to-transparent pt-3 pb-5 px-4 sm:px-8">
+        <div className="max-w-3xl mx-auto">
+          <AnimatePresence>
+            {showCommandMenu && filteredCommands.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.14 }}
+                className="mb-2.5 clip-cut-sm bg-[#0b0b12]/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl max-h-56 overflow-y-auto"
+              >
                 {filteredCommands.map((item, idx) => {
                   const isSelected = idx === selectedCmdIndex;
                   return (
                     <button
                       key={item.cmd}
+                      type="button"
                       onClick={() => {
                         const parts = inputText.split(' ');
                         const argsStr = parts.slice(1).join(' ');
                         executeCommand(item, argsStr);
                       }}
-                      className={`w-full text-left px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg sm:rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
+                      className={`w-full text-left px-3 py-2 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-white text-black font-medium'
-                          : 'hover:bg-zinc-900 text-zinc-300'
+                          ? 'bg-white text-black'
+                          : 'text-zinc-200 hover:bg-white/[0.06]'
                       }`}
                     >
-                      <div className="flex items-center gap-2 overflow-hidden min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className={`font-mono text-xs font-semibold shrink-0 ${
-                            isSelected ? 'text-black' : 'text-white'
+                          className={`font-mono text-xs shrink-0 ${
+                            isSelected ? 'text-black font-semibold' : 'text-zinc-300'
                           }`}
                         >
                           {item.cmd}
                         </span>
                         <span
-                          className={`text-xs truncate font-sans ${
-                            isSelected ? 'text-zinc-800' : 'text-zinc-400'
+                          className={`text-xs truncate ${
+                            isSelected ? 'text-zinc-700' : 'text-zinc-400'
                           }`}
                         >
-                          — {item.label}
+                          {item.label}
                         </span>
                       </div>
                       <span
-                        className={`text-[10px] font-mono shrink-0 ml-2 hidden sm:inline ${
-                          isSelected ? 'text-zinc-700' : 'text-zinc-500'
+                        className={`text-[11px] truncate hidden sm:inline ${
+                          isSelected ? 'text-zinc-600' : 'text-zinc-500'
                         }`}
                       >
                         {item.desc}
@@ -616,25 +576,17 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     </button>
                   );
                 })}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-        {/* Text Input Glass Bar */}
-        <div className="bg-zinc-950 rounded-xl sm:rounded-2xl border border-white/15 p-2 sm:p-3 shadow-2xl transition-all">
-          <div className="flex items-end gap-1.5 sm:gap-2">
-            {/* Command Menu Trigger Button */}
+          <div className="flex items-end gap-2 clip-cut bg-[#0b0b12] border border-white/15 focus-within:border-white/35 transition-colors px-3 py-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
             <button
-              onClick={() => {
-                if (!inputText.startsWith('/')) {
-                  setInputText('/');
-                } else {
-                  setInputText('');
-                }
-              }}
-              className="p-2 sm:p-2.5 rounded-lg sm:rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-white/10 transition-colors cursor-pointer shrink-0 font-mono text-xs font-semibold"
-              title="Toggle Slash Commands"
+              type="button"
+              onClick={() => setInputText((prev) => (prev.startsWith('/') ? '' : '/'))}
+              aria-label="Quick commands"
+              title="Type / for quick commands"
+              className="w-9 h-9 text-zinc-400 hover:text-white hover:bg-white/[0.08] font-mono text-sm transition-colors cursor-pointer shrink-0 flex items-center justify-center"
             >
               /
             </button>
@@ -645,47 +597,41 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDownInput}
-              placeholder={`Message ${activePersona.name}...`}
-              className="flex-1 bg-transparent border-0 text-white placeholder:text-zinc-600 text-sm focus:outline-none resize-none px-1.5 sm:px-2 py-1 font-sans max-h-32 sm:max-h-44"
+              placeholder={`Ask ${activePersona.name}...`}
+              className="flex-1 bg-transparent border-0 text-[15px] text-white placeholder:text-zinc-500 focus:outline-none resize-none py-1.5 px-1 max-h-40 leading-relaxed"
             />
 
-            {/* Action Send / Stop Button */}
             {isStreaming ? (
               <button
+                type="button"
                 onClick={onStopStreaming}
-                className="p-2.5 sm:p-3 rounded-lg sm:rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 transition-colors cursor-pointer shrink-0"
-                title="Halt stream"
+                aria-label="Stop response"
+                title="Stop response"
+                className="w-9 h-9 clip-cut-sm bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 transition-colors cursor-pointer shrink-0 flex items-center justify-center"
               >
-                <Square className="w-4 h-4 fill-current" />
+                <Square className="w-3.5 h-3.5 fill-current" />
               </button>
             ) : (
               <button
+                type="button"
                 onClick={handleSend}
                 disabled={!inputText.trim()}
-                className={`p-2.5 sm:p-3 rounded-lg sm:rounded-xl font-medium transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+                aria-label="Send message"
+                title="Send message"
+                className={`w-9 h-9 clip-cut-sm transition-all cursor-pointer shrink-0 flex items-center justify-center ${
                   inputText.trim()
-                    ? 'bg-white text-black hover:bg-zinc-200 shadow-lg'
-                    : 'bg-white/10 text-zinc-600 cursor-not-allowed'
+                    ? 'text-black hover:brightness-110'
+                    : 'bg-white/[0.06] text-zinc-600 cursor-not-allowed'
                 }`}
-                title="Send Message"
+                style={
+                  inputText.trim()
+                    ? { backgroundColor: activePersona.accentColor }
+                    : undefined
+                }
               >
                 <Send className="w-4 h-4" />
               </button>
             )}
-          </div>
-
-          {/* Footer Navigation Bar */}
-          <div className="mt-1.5 sm:mt-2 pt-1.5 sm:pt-2 border-t border-white/5 flex items-center justify-between text-[10px] font-mono text-zinc-500 px-1">
-            <div className="flex items-center gap-2 truncate">
-              <span className="hidden sm:inline">Type <code className="text-zinc-300">/</code> for persona commands</span>
-              <span className="sm:hidden">Type <code className="text-zinc-300">/</code> for commands</span>
-              <span className="hidden sm:inline">•</span>
-              <span className="hidden sm:inline">Enter to send</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 ml-2">
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: activePersona.accentColor }} />
-              <span className="truncate max-w-[100px] sm:max-w-none">{activePersona.name}</span>
-            </div>
           </div>
         </div>
       </div>

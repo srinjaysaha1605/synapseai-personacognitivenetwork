@@ -8,14 +8,24 @@ export type PersonaID =
   | string;
 
 export type PreferredLength = 'concise' | 'balanced' | 'rigorous';
+export type ResponseSpeed = 'quick' | 'balanced';
+export type AppView = 'landing' | 'modes' | 'chat';
+
+export type BannerVariant =
+  | 'prism'
+  | 'aperture'
+  | 'compass'
+  | 'grid'
+  | 'orbits'
+  | 'waves';
 
 export interface Persona {
   id: PersonaID;
   name: string;
   tagline: string;
   description: string;
-  accentColor: string; // e.g., '#ef4444'
-  accentRgb: string; // e.g., '239, 68, 68'
+  accentColor: string;
+  accentRgb: string;
   iconName: string;
   communicationStyle: string;
   reasoningBehavior: string;
@@ -27,22 +37,21 @@ export interface Persona {
   systemInstruction: string;
   thinkingPhrases: string[];
   samplePrompts: string[];
-  geometryType: 'icosahedron' | 'torus' | 'octahedron' | 'dodecahedron' | 'tetrahedron' | 'sphere';
-  fallbackQuote?: string;
+  bannerVariant: BannerVariant;
   isCustom?: boolean;
 }
 
 export interface ChatMessageMeta {
   thinkingTimeMs?: number;
-  reasoningStance?: string;
-  confidenceScore?: number;
   modelUsed?: string;
-  tokensUsedEstimate?: number;
+  speed?: ResponseSpeed;
+  errorCode?: string;
+  retryPrompt?: string;
 }
 
 export interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant' | 'system';
+  role: 'user' | 'assistant' | 'error';
   content: string;
   timestamp: number;
   personaId: PersonaID;
@@ -59,9 +68,7 @@ export interface ConversationSession {
 }
 
 export interface AppSettings {
-  model: 'gemini-3.8-flash' | 'gemini-3.7-flash';
-  temperature: number;
+  speed: ResponseSpeed;
   autoScroll: boolean;
-  soundEffects: boolean;
   userDisplayName: string;
 }

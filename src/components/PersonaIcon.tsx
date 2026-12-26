@@ -6,61 +6,85 @@ import {
   GiArchitectMask,
   GiMagicSwirl,
   GiCyberEye,
+  GiBrain,
+  GiLightningTrio,
+  GiCompass,
+  GiCrystalBall,
+  GiShield,
+  GiRobotGolem,
 } from 'react-icons/gi';
-import {
-  Flame,
-  HelpCircle,
-  ShieldAlert,
-  Compass,
-  BookOpen,
-  Cpu,
-  Sparkles,
-  Zap,
-  Terminal,
-  BrainCircuit,
-  Eye,
-  Layers,
-} from 'lucide-react';
+
+export const AVAILABLE_MODE_ICONS = [
+  { name: 'GiDevilMask', label: 'Mask' },
+  { name: 'GiThirdEye', label: 'Eye' },
+  { name: 'Gi3dGlasses', label: 'Lens' },
+  { name: 'GiArchitectMask', label: 'Architect' },
+  { name: 'GiMagicSwirl', label: 'Swirl' },
+  { name: 'GiCyberEye', label: 'Cyber Eye' },
+  { name: 'GiBrain', label: 'Brain' },
+  { name: 'GiLightningTrio', label: 'Bolt' },
+  { name: 'GiCompass', label: 'Compass' },
+  { name: 'GiCrystalBall', label: 'Oracle' },
+  { name: 'GiShield', label: 'Shield' },
+  { name: 'GiRobotGolem', label: 'Bot' },
+] as const;
 
 interface PersonaIconProps {
   name: string;
   className?: string;
   size?: number;
+  color?: string;
+  glow?: boolean;
 }
 
-export const PersonaIcon: React.FC<PersonaIconProps> = ({ name, className = 'w-5 h-5', size }) => {
-  const iconProps = { className, ...(size ? { size } : {}) };
+export const PersonaIcon: React.FC<PersonaIconProps> = ({
+  name,
+  className = '',
+  size = 28,
+  color,
+  glow = false,
+}) => {
+  const style: React.CSSProperties = {
+    ...(color ? { color } : {}),
+    ...(glow && color
+      ? { filter: `drop-shadow(0 0 18px ${color}66) drop-shadow(0 0 42px ${color}33)` }
+      : {}),
+  };
+
+  const props = { className, size, style };
 
   switch (name) {
     case 'GiDevilMask':
     case 'Flame':
-      return <GiDevilMask {...iconProps} />;
+      return <GiDevilMask {...props} />;
     case 'GiThirdEye':
     case 'HelpCircle':
-      return <GiThirdEye {...iconProps} />;
+      return <GiThirdEye {...props} />;
     case 'Gi3dGlasses':
     case 'ShieldAlert':
-      return <Gi3dGlasses {...iconProps} />;
+      return <Gi3dGlasses {...props} />;
     case 'GiArchitectMask':
     case 'Compass':
-      return <GiArchitectMask {...iconProps} />;
+      return <GiArchitectMask {...props} />;
     case 'GiMagicSwirl':
     case 'BookOpen':
-      return <GiMagicSwirl {...iconProps} />;
+      return <GiMagicSwirl {...props} />;
     case 'GiCyberEye':
-    case 'Cpu':
-      return <GiCyberEye {...iconProps} />;
-    case 'Zap':
-      return <Zap {...iconProps} />;
-    case 'Terminal':
-      return <Terminal {...iconProps} />;
-    case 'BrainCircuit':
-      return <BrainCircuit {...iconProps} />;
-    case 'Eye':
-      return <Eye {...iconProps} />;
     case 'Layers':
-      return <Layers {...iconProps} />;
+    case 'Cpu':
+      return <GiCyberEye {...props} />;
+    case 'GiBrain':
+      return <GiBrain {...props} />;
+    case 'GiLightningTrio':
+      return <GiLightningTrio {...props} />;
+    case 'GiCompass':
+      return <GiCompass {...props} />;
+    case 'GiCrystalBall':
+      return <GiCrystalBall {...props} />;
+    case 'GiShield':
+      return <GiShield {...props} />;
+    case 'GiRobotGolem':
     default:
-      return <Sparkles {...iconProps} />;
+      return <GiRobotGolem {...props} />;
   }
 };

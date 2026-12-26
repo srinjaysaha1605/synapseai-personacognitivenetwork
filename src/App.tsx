@@ -170,23 +170,6 @@ export default function App() {
     setActiveView('chat');
   };
 
-  const handlePrimaryDiamondAction = () => {
-    if (activeView === 'landing') {
-      setActiveView('modes');
-      return;
-    }
-    if (activeView === 'modes') {
-      if (currentSession) {
-        setActiveView('chat');
-      } else {
-        createNewSession(activePersonaId);
-        setActiveView('chat');
-      }
-      return;
-    }
-    createNewSession(activePersonaId);
-  };
-
   const appendErrorMessage = (
     sessionId: string,
     personaId: PersonaID,
@@ -508,13 +491,6 @@ export default function App() {
     setActiveView('landing');
   };
 
-  const primaryActionLabel =
-    activeView === 'landing'
-      ? 'Choose mode'
-      : activeView === 'modes'
-        ? 'Open chat'
-        : 'New chat';
-
   return (
     <div className="relative min-h-[100dvh] w-full bg-[#040407] text-zinc-100 font-sans selection:bg-purple-500/35 selection:text-white">
       <TopNavbar
@@ -522,8 +498,6 @@ export default function App() {
         onNavigate={(view) => setActiveView(view)}
         onOpenGuide={() => setIsGuideOpen(true)}
         onOpenHistory={() => setIsSidebarOpen(true)}
-        onPrimaryAction={handlePrimaryDiamondAction}
-        primaryActionLabel={primaryActionLabel}
         sessionCount={sessions.length}
       />
 

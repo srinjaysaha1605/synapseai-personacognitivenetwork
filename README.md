@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="./public/readme-banner.jpg" alt="Synapse AI Banner" width="100%" />
-
 # SYNAPSE AI
 
 **Sharper thinking on demand.**
